@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Banner GIF Studio (1MB Max)</title>
+  <meta name="description" content="Free client-side dark-mode video &amp; GIF to banner GIF converter with strict under-1MB auto-compression and aspect ratio presets." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="5" width="20" height="14" rx="2.5"></rect>
+            <polygon points="10 9.2 15.5 12 10 14.8 10 9.2" fill="currentColor" stroke="none"></polygon>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Banner GIF Studio <span class="badge-limit">1MB MAX</span></h1>
+          <p>Client-side · Zero upload · Powered by MIT <code>gifenc</code></p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="status-pill" id="engineStatus">
+          <span class="dot"></span>
+          <span>Encoder ready</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Studio Workspace -->
+    <main class="studio-grid">
+      <!-- Left Column: Stage / Upload / Trim / Output Preview -->
+      <section class="stage-column">
+        <!-- Upload Drop Zone (shown when no file loaded) -->
+        <div class="card dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload video or GIF file">
+          <input type="file" id="fileInput" accept=".mp4,.webm,.mov,.gif,video/mp4,video/webm,video/quicktime,image/gif" hidden />
+          <div class="dropzone-inner">
+            <div class="drop-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 16V4"></path>
+                <path d="M7 9l5-5 5 5"></path>
+                <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path>
+              </svg>
+            </div>
+            <h2>Drop your video or GIF here</h2>
+            <p class="drop-sub">Supports <strong>MP4</strong>, <strong>WebM</strong>, <strong>MOV</strong>, and <strong>GIF</strong> · Processed 100% locally in your browser</p>
+            <button type="button" class="btn btn-secondary" id="browseBtn">Choose Video or GIF</button>
+            <p class="drop-loading hidden" id="uploadLoading" role="status"></p>
+            <p class="drop-error hidden" id="uploadError" role="alert"></p>
+          </div>
+        </div>
+
+        <!-- Source Stage & Trim Timeline (shown after video loads) -->
+        <div class="card stage-card hidden" id="stageCard">
+          <div class="stage-toolbar">
+            <div class="stage-tabs" role="tablist" aria-label="Preview mode">
+              <button type="button" class="tab-btn active" id="tabSource" role="tab" aria-selected="true">Source &amp; Trim</button>
+              <button type="button" class="tab-btn" id="tabOutput" role="tab" aria-selected="false" disabled>
+                Exported GIF
+                <span class="tab-dot hidden" id="outputReadyDot"></span>
+              </button>
+            </div>
+
+            <div class="stage-meta-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="replaceVideoBtn">Replace File</button>
+            </div>
+          </div>
+
+          <!-- Source Framing Viewport -->
+          <div class="viewport-wrap" id="sourceViewportWrap">
+            <div class="framing-stage" id="framingStage" aria-label="Framed video preview">
+              <canvas id="previewCanvas"></canvas>
+              <div class="framing-badge" id="framingBadge">Original</div>
+            </div>
+            <video id="sourceVideo" playsinline muted preload="auto" class="hidden-video"></video>
+          </div>
+
+          <!-- Exported GIF Viewport -->
+          <div class="viewport-wrap hidden" id="outputViewportWrap">
+            <div class="gif-preview-box backdrop-dark" id="gifPreviewBox">
+              <img id="gifPreviewImg" alt="Generated GIF preview" />
+            </div>
+            <div class="gif-preview-controls">
+              <div class="inline-group">
+                <span class="mini-label">Backdrop</span>
+                <div class="swatch-group" id="previewBackdropGroup">
+                  <button type="button" class="swatch-btn active" data-backdrop="dark" title="Dark backdrop">Dark</button>
+                  <button type="button" class="swatch-btn" data-backdrop="light" title="White backdrop">White</button>
+                  <button type="button" class="swatch-btn" data-backdrop="checker" title="Checkerboard backdrop">Grid</button>
+                </div>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" id="replayGifBtn">Replay GIF</button>
+            </div>
+          </div>
+
+          <!-- File Info Strip -->
+          <div class="source-info-bar">
+            <div class="info-chip" id="sourceFileName">—</div>
+            <div class="info-metrics">
+              <span id="sourceDims">—</span>
+              <span class="sep">·</span>
+              <span id="sourceDuration">—</span>
+              <span class="sep">·</span>
+              <span id="sourceSize">—</span>
+            </div>
+          </div>
+
+          <!-- Trim Controls -->
+          <div class="trim-panel" id="trimPanel">
+            <div class="trim-header">
+              <div class="trim-playback">
+                <button type="button" class="btn btn-secondary btn-sm" id="playTrimBtn" title="Preview selected trim range">
+                  <svg id="playIcon" viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+                    <polygon points="6 4 20 12 6 20 6 4"></polygon>
+                  </svg>
+                  <span id="playTrimLabel">Preview Trim</span>
+                </button>
+                <span class="duration-pill" id="trimDurationPill">0.0s selected</span>
+                <span class="duration-hint hidden" id="durationHint">Long clip — auto-compression may lower FPS/scale</span>
+              </div>
+
+              <div class="trim-time-inputs">
+                <label class="time-field">
+                  <span>Start</span>
+                  <input type="number" id="trimStartInput" min="0" step="0.1" value="0.0" />
+                  <span class="unit">s</span>
+                </label>
+                <label class="time-field">
+                  <span>End</span>
+                  <input type="number" id="trimEndInput" min="0.1" step="0.1" value="3.0" />
+                  <span class="unit">s</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Dual Range Timeline -->
+            <div class="timeline-track-wrap" id="timelineWrap">
+              <div class="timeline-bg"></div>
+              <div class="timeline-selected" id="timelineSelected"></div>
+              <div class="timeline-playhead" id="timelinePlayhead"></div>
+              <input type="range" id="trimStartRange" class="range-input range-start" min="0" max="10" step="0.05" value="0" aria-label="Trim start time" />
+              <input type="range" id="trimEndRange" class="range-input range-end" min="0" max="10" step="0.05" value="3" aria-label="Trim end time" />
+            </div>
+
+            <div class="timeline-ticks">
+              <span id="tickStart">0.0s</span>
+              <span id="tickMid">—</span>
+              <span id="tickEnd">—</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Compression Progress & Attempt Log Card -->
+        <div class="card log-card hidden" id="progressCard">
+          <div class="progress-header">
+            <div>
+              <h3 id="progressTitle">Optimizing GIF under 1 MB…</h3>
+              <p class="progress-sub" id="progressDetail">Preparing frames</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="cancelEncodeBtn">Cancel</button>
+          </div>
+          <div class="progress-bar-track">
+            <div class="progress-bar-fill" id="progressBarFill"></div>
+          </div>
+          <ul class="attempt-log" id="attemptLog" aria-live="polite"></ul>
+        </div>
+      </section>
+
+      <!-- Right Column: Controls, Presets & Export -->
+      <aside class="controls-column">
+        <!-- Size & Aspect Ratio Presets -->
+        <div class="card panel">
+          <div class="panel-header">
+            <h2>Size &amp; Aspect Ratio</h2>
+            <span class="target-dims-pill" id="targetDimsPill">—</span>
+          </div>
+
+          <!-- Original + Standard Ratios -->
+          <div class="preset-group">
+            <span class="group-label">Source &amp; Standard Ratios</span>
+            <div class="preset-grid preset-grid-4" id="ratioPresets">
+              <button type="button" class="preset-btn active" data-preset="original">Original</button>
+              <button type="button" class="preset-btn" data-preset="1:1">1:1</button>
+              <button type="button" class="preset-btn" data-preset="4:3">4:3</button>
+              <button type="button" class="preset-btn" data-preset="3:4">3:4</button>
+              <button type="button" class="preset-btn" data-preset="1:2">1:2</button>
+              <button type="button" class="preset-btn" data-preset="4:5">4:5</button>
+              <button type="button" class="preset-btn" data-preset="9:16">9:16</button>
+              <button type="button" class="preset-btn" data-preset="16:9">16:9</button>
+            </div>
+          </div>
+
+          <!-- Website Banner Presets -->
+          <div class="preset-group">
+            <span class="group-label">Website Banner Presets</span>
+            <div class="preset-grid preset-grid-2" id="bannerPresets">
+              <button type="button" class="preset-btn preset-banner" data-preset="900x250">
+                <span class="p-title">900 × 250</span>
+                <span class="p-sub">Wide Banner</span>
+              </button>
+              <button type="button" class="preset-btn preset-banner" data-preset="2400x500">
+                <span class="p-title">2400 × 500</span>
+                <span class="p-sub">Hero Ribbon</span>
+              </button>
+              <button type="button" class="preset-btn preset-banner" data-preset="2400x550">
+                <span class="p-title">2400 × 550</span>
+                <span class="p-sub">Wide Hero</span>
+              </button>
+              <button type="button" class="preset-btn preset-banner" data-preset="1000x800">
+                <span class="p-title">1000 × 800</span>
+                <span class="p-sub">Feature Card</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Custom Dimensions -->
+          <div class="preset-group">
+            <div class="custom-header">
+              <span class="group-label">Custom Dimensions</span>
+              <button type="button" class="preset-btn-inline" id="useCustomBtn" data-preset="custom">Use Custom</button>
+            </div>
+            <div class="custom-inputs">
+              <label class="dim-field">
+                <span>W</span>
+                <input type="number" id="customWidth" min="32" max="3840" step="1" value="1200" />
+                <span class="unit">px</span>
+              </label>
+              <span class="dim-x" aria-hidden="true">×</span>
+              <label class="dim-field">
+                <span>H</span>
+                <input type="number" id="customHeight" min="32" max="3840" step="1" value="400" />
+                <span class="unit">px</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Fit / Contain vs Crop / Fill -->
+          <div class="preset-group">
+            <span class="group-label">Framing Mode</span>
+            <div class="segmented" id="fitModeToggle" role="radiogroup" aria-label="Framing mode">
+              <button type="button" class="seg-btn active" data-fit="contain" role="radio" aria-checked="true">
+                Fit / Contain
+                <small>No cropping</small>
+              </button>
+              <button type="button" class="seg-btn" data-fit="cover" role="radio" aria-checked="false">
+                Crop / Fill
+                <small>Edge to edge</small>
+              </button>
+            </div>
+
+            <div class="bg-fill-row" id="bgFillRow">
+              <span class="mini-label" id="bgFillLabel">Letterbox Fill</span>
+              <div class="color-swatches">
+                <button type="button" class="color-dot active" data-color="#000000" style="background:#000000" title="Black"></button>
+                <button type="button" class="color-dot" data-color="#0b0f17" style="background:#0b0f17" title="Dark Slate"></button>
+                <button type="button" class="color-dot" data-color="#1e293b" style="background:#1e293b" title="Charcoal"></button>
+                <button type="button" class="color-dot" data-color="#ffffff" style="background:#ffffff" title="White"></button>
+                <input type="color" id="bgColorPicker" value="#000000" aria-label="Custom background fill color" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Compression & Playback Settings -->
+        <div class="card panel">
+          <div class="panel-header">
+            <h2>Compression &amp; Playback</h2>
+            <span class="limit-tag">Target &lt; 1024 KB</span>
+          </div>
+
+          <div class="preset-group">
+            <span class="group-label">Loop Mode</span>
+            <div class="segmented" id="loopModeToggle" role="radiogroup" aria-label="GIF loop mode">
+              <button type="button" class="seg-btn active" data-loop="infinite" role="radio" aria-checked="true">Infinite Loop</button>
+              <button type="button" class="seg-btn" data-loop="once" role="radio" aria-checked="false">Play Once</button>
+            </div>
+          </div>
+
+          <div class="preset-group">
+            <span class="group-label">Auto-Optimize Priority</span>
+            <div class="segmented segmented-3" id="priorityToggle" role="radiogroup" aria-label="Compression priority">
+              <button type="button" class="seg-btn active" data-priority="balanced" role="radio" aria-checked="true">Balanced</button>
+              <button type="button" class="seg-btn" data-priority="sharpness" role="radio" aria-checked="false">Sharpness</button>
+              <button type="button" class="seg-btn" data-priority="motion" role="radio" aria-checked="false">Smooth FPS</button>
+            </div>
+            <p class="helper-text">
+              Automatically tunes FPS (15→6), palette (256→32 colors), and scale factor to stay strictly under 1024 KB.
+            </p>
+          </div>
+
+          <button type="button" class="btn btn-primary btn-block" id="generateBtn" disabled>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
+            </svg>
+            <span id="generateBtnText">Generate GIF (&lt; 1 MB)</span>
+          </button>
+        </div>
+
+        <!-- Output Summary & Export -->
+        <div class="card panel export-card" id="exportCard">
+          <div class="panel-header">
+            <h2>Export Output</h2>
+            <span class="size-badge badge-idle" id="fileSizeBadge">No GIF yet</span>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="stat-label">Dimensions</span>
+              <span class="stat-value" id="statDims">—</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Frame Rate</span>
+              <span class="stat-value" id="statFps">—</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Colors</span>
+              <span class="stat-value" id="statColors">—</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Scale Factor</span>
+              <span class="stat-value" id="statScale">—</span>
+            </div>
+          </div>
+
+          <div class="budget-meter">
+            <div class="budget-labels">
+              <span>1 MB Budget Usage</span>
+              <span id="budgetPercent">0%</span>
+            </div>
+            <div class="budget-track">
+              <div class="budget-fill" id="budgetFill"></div>
+            </div>
+          </div>
+
+          <div class="warning-banner hidden" id="outputWarning" role="status"></div>
+
+          <div class="filename-field">
+            <label for="filenameInput" class="group-label">Filename (auto kebab-case)</label>
+            <div class="filename-input-wrap">
+              <input type="text" id="filenameInput" value="banner-gif" placeholder="my-banner-promo" spellcheck="false" />
+              <span class="ext-suffix">.gif</span>
+            </div>
+            <div class="filename-preview">Downloads as: <code id="filenamePreview">banner-gif.gif</code></div>
+          </div>
+
+          <button type="button" class="btn btn-download btn-block" id="downloadBtn" disabled>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            Download .gif
+          </button>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="app-footer">
+      <span>100% private client-side encoding · No server · No watermark · MIT-licensed <a href="https://github.com/mattdesl/gifenc" target="_blank" rel="noopener noreferrer">gifenc</a></span>
+    </footer>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
